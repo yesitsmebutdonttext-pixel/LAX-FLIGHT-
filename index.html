@@ -1,0 +1,176 @@
+from dataclasses import dataclass, field, asdict
+from enum import Enum
+from typing import List, Dict
+import json
+
+
+class CheckInStatus(str, Enum):
+    COMPLETED = "Completed"
+    PENDING = "Pending"
+
+
+@dataclass
+class Passenger:
+    passenger_id: str
+    full_name: str
+    seat: str
+    cabin_class: str
+    record_locator: str
+    status: CheckInStatus
+    origin: str = "LAX"
+    destination: str = "PHL"
+
+
+@dataclass
+class FlightManifest:
+    flight_number: str
+    airline: str
+    route_description: str
+    origin_code: str
+    destination_code: str
+    aircraft: str
+    passengers: List[Passenger] = field(default_factory=list)
+
+    def add_passengers(self, passenger_list: List[Passenger]) -> None:
+        self.passengers.extend(passenger_list)
+
+    def get_by_status(self, status: CheckInStatus) -> List[Passenger]:
+        return [p for p in self.passengers if p.status == status]
+
+    def validate_counts(self, expected_total: int = 50, expected_completed: int = 45, expected_pending: int = 5) -> None:
+        total = len(self.passengers)
+        completed = len(self.get_by_status(CheckInStatus.COMPLETED))
+        pending = len(self.get_by_status(CheckInStatus.PENDING))
+
+        assert total == expected_total, f"Expected {expected_total} total passengers, got {total}"
+        assert completed == expected_completed, f"Expected {expected_completed} completed, got {completed}"
+        assert pending == expected_pending, f"Expected {expected_pending} pending, got {pending}"
+
+    def print_report(self) -> None:
+        completed = self.get_by_status(CheckInStatus.COMPLETED)
+        pending = self.get_by_status(CheckInStatus.PENDING)
+
+        print("=" * 88)
+        print(f"FLIGHT MANIFEST: {self.airline} {self.flight_number} | {self.route_description}")
+        print(f"Route: {self.origin_code} -> {self.destination_code} | Aircraft: {self.aircraft}")
+        print(f"Summary: {len(self.passengers)} Total | {len(completed)} Completed | {len(pending)} Pending")
+        print("=" * 88)
+
+        print(f"\n--- PENDING PASSENGERS ({len(pending)}) ---")
+        print(f"{'ID':<8} {'Passenger Name':<34} {'Seat':<6} {'Cabin':<14} {'PNR':<8} {'Status'}")
+        print("-" * 88)
+        for p in pending:
+            print(f"{p.passenger_id:<8} {p.full_name:<34} {p.seat:<6} {p.cabin_class:<14} {p.record_locator:<8} {p.status.value}")
+
+        print(f"\n--- COMPLETED PASSENGERS ({len(completed)}) ---")
+        print(f"{'ID':<8} {'Passenger Name':<34} {'Seat':<6} {'Cabin':<14} {'PNR':<8} {'Status'}")
+        print("-" * 88)
+        for p in completed:
+            print(f"{p.passenger_id:<8} {p.full_name:<34} {p.seat:<6} {p.cabin_class:<14} {p.record_locator:<8} {p.status.value}")
+
+    def to_json(self) -> str:
+        payload: Dict = {
+            "flight_number": self.flight_number,
+            "airline": self.airline,
+            "route": f"{self.origin_code} -> {self.destination_code}",
+            "route_description": self.route_description,
+            "counts": {
+                "total": len(self.passengers),
+                "completed": len(self.get_by_status(CheckInStatus.COMPLETED)),
+                "pending": len(self.get_by_status(CheckInStatus.PENDING)),
+            },
+            "passengers": [
+                {**asdict(p), "status": p.status.value} for p in self.passengers
+            ],
+        }
+        return json.dumps(payload, indent=2, ensure_ascii=False)
+
+
+def build_lax_to_phl_manifest() -> FlightManifest:
+    manifest = FlightManifest(
+        flight_number="AA 1421",
+        airline="American Airlines",
+        route_description="Los Angeles, CA (LAX) to Philadelphia, PA (PHL)",
+        origin_code="LAX",
+        destination_code="PHL",
+        aircraft="Airbus A321neo",
+    )
+
+    # 45 Completed Passengers
+    completed_data = [
+        ("PAX-001", "Alejandro Morales Vega", "01A", "First Class", "K8L9M2"),
+        ("PAX-002", "Catherine Brooks-Hayes", "01B", "First Class", "P4R7T1"),
+        ("PAX-003", "David Chen", "02A", "First Class", "W9X2C5"),
+        ("PAX-004", "Elena Rostova", "02B", "First Class", "N3V6B8"),
+        ("PAX-005", "Marcus Vance", "03A", "First Class", "Q1Z4J7"),
+        ("PAX-006", "Sophia Lorenzi", "03B", "First Class", "H5D8F2"),
+        ("PAX-007", "Liam O'Connor", "04A", "Main Cabin Extra", "G7K2L9"),
+        ("PAX-008", "Isabella Rossi", "04B", "Main Cabin Extra", "M3N6P1"),
+        ("PAX-009", "Noah Takahashi", "04C", "Main Cabin Extra", "R8T2V4"),
+        ("PAX-010", "Ava Montgomery", "05A", "Main Cabin Extra", "X5Y9Z3"),
+        ("PAX-011", "Ethan Goldstein", "05B", "Main Cabin Extra", "B2C7D1"),
+        ("PAX-012", "Mia Navarro", "05C", "Main Cabin Extra", "F6G4H8"),
+        ("PAX-013", "Lucas Lindqvist", "06A", "Main Cabin Extra", "J9K3L5"),
+        ("PAX-014", "Amelia Earhart-Sato", "06B", "Main Cabin Extra", "P2Q8R6"),
+        ("PAX-015", "Mason Al-Mansoor", "06C", "Main Cabin Extra", "T4V1W7"),
+        ("PAX-016", "Harper Jenkins", "07A", "Main Cabin", "Y8Z3A5"),
+        ("PAX-017", "Sebastian Delgado", "07B", "Main Cabin", "C6D9E2"),
+        ("PAX-018", "Evelyn Kowalski", "07C", "Main Cabin", "G1H4J8"),
+        ("PAX-019", "Mateo Silva", "08A", "Main Cabin", "K7L2M9"),
+        ("PAX-020", "Abigail Whitaker", "08B", "Main Cabin", "N5P3Q6"),
+        ("PAX-021", "Daniel Park", "08C", "Main Cabin", "R9S4T1"),
+        ("PAX-022", "Emily Zimmerman", "09A", "Main Cabin", "V2W8X5"),
+        ("PAX-023", "Henry Beaumont", "09B", "Main Cabin", "Z7A3B6"),
+        ("PAX-024", "Sofia Mendoza", "09C", "Main Cabin", "D4E9F2"),
+        ("PAX-025", "Jackson Tremblay", "10A", "Main Cabin", "H8J1K5"),
+        ("PAX-026", "Camila Ortiz", "10B", "Main Cabin", "L3M7N9"),
+        ("PAX-027", "Aiden Callahan", "10C", "Main Cabin", "P6Q2R4"),
+        ("PAX-028", "Scarlett Johansson-Li", "11A", "Main Cabin", "T9V5W8"),
+        ("PAX-029", "Gabriel Santos", "11B", "Main Cabin", "X1Y6Z3"),
+        ("PAX-030", "Victoria Sterling", "11C", "Main Cabin", "B4C8D2"),
+        ("PAX-031", "Julian Mercer", "12A", "Main Cabin", "F7G3H9"),
+        ("PAX-032", "Aria Patel", "12B", "Main Cabin", "J2K5L8"),
+        ("PAX-033", "Samuel Okafor", "12C", "Main Cabin", "M9N4P1"),
+        ("PAX-034", "Grace Hawthorne", "13A", "Main Cabin", "R6S2T7"),
+        ("PAX-035", "Benjamin Cruz", "13B", "Main Cabin", "V8W3X9"),
+        ("PAX-036", "Chloe Dubois", "13C", "Main Cabin", "Z5A1B4"),
+        ("PAX-037", "Christopher Hayes", "14A", "Main Cabin", "D9E6F3"),
+        ("PAX-038", "Zoey Kim", "14B", "Main Cabin", "H2J7K8"),
+        ("PAX-039", "Andrew Petrov", "14C", "Main Cabin", "L4M9N2"),
+        ("PAX-040", "Natalie Bennett", "15A", "Main Cabin", "P8Q3R5"),
+        ("PAX-041", "Joshua Rivera", "15B", "Main Cabin", "T1V6W9"),
+        ("PAX-042", "Hannah Schneider", "15C", "Main Cabin", "X4Y8Z2"),
+        ("PAX-043", "Ryan Gallagher", "16A", "Main Cabin", "B7C3D6"),
+        ("PAX-044", "Lily Nguyen", "16B", "Main Cabin", "F2G9H4"),
+        ("PAX-045", "Nathaniel Brooks", "16C", "Main Cabin", "J5K1L8"),
+    ]
+
+    # 5 Pending Passengers (including María José de Pablo Fernández & Talia de Pablo)
+    pending_data = [
+        ("PAX-046", "María José de Pablo Fernández", "17A", "Main Cabin", "DPB901"),
+        ("PAX-047", "Talia de Pablo", "17B", "Main Cabin", "DPB901"),
+        ("PAX-048", "Carlos Enrique Domínguez", "17C", "Main Cabin", "M4N8P2"),
+        ("PAX-049", "Rachel Annabelle Foster", "18A", "Main Cabin", "Q7R3S9"),
+        ("PAX-050", "Omar Farooq Siddiqui", "18B", "Main Cabin", "W2X6Y4"),
+    ]
+
+    completed_passengers = [
+        Passenger(pid, name, seat, cabin, pnr, CheckInStatus.COMPLETED)
+        for pid, name, seat, cabin, pnr in completed_data
+    ]
+
+    pending_passengers = [
+        Passenger(pid, name, seat, cabin, pnr, CheckInStatus.PENDING)
+        for pid, name, seat, cabin, pnr in pending_data
+    ]
+
+    manifest.add_passengers(completed_passengers)
+    manifest.add_passengers(pending_passengers)
+    manifest.validate_counts(expected_total=50, expected_completed=45, expected_pending=5)
+
+    return manifest
+
+
+if __name__ == "__main__":
+    flight_manifest = build_lax_to_phl_manifest()
+    flight_manifest.print_report()
